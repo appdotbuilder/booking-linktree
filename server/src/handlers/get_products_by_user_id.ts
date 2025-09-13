@@ -1,8 +1,23 @@
+import { db } from '../db';
+import { productsTable } from '../db/schema';
+import { eq } from 'drizzle-orm';
 import { type GetProductsByUserIdInput, type Product } from '../schema';
 
-export async function getProductsByUserId(input: GetProductsByUserIdInput): Promise<Product[]> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is fetching all products for a specific user from the database.
-    // This will be used to display products on the user's public profile page
-    return Promise.resolve([]); // Placeholder - should return array of user's products
-}
+export const getProductsByUserId = async (input: GetProductsByUserIdInput): Promise<Product[]> => {
+  try {
+    // Query products for the specified user
+    const results = await db.select()
+      .from(productsTable)
+      .where(eq(productsTable.user_id, input.user_id))
+      .execute();
+
+    // Convert numeric fields back to numbers before returning
+    return results.map(product => ({
+      ...product,
+      price: parseFloat(product.price) // Convert string back to number
+    }));
+  } catch (error) {
+    console.error('Failed to fetch products by user ID:', error);
+    throw error;
+  }
+};

@@ -1,17 +1,40 @@
+import { db } from '../db';
+import { productsTable, usersTable } from '../db/schema';
 import { type CreateProductInput, type Product } from '../schema';
+import { eq } from 'drizzle-orm';
 
-export async function createProduct(input: CreateProductInput): Promise<Product> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is creating a new product for a user and persisting it in the database.
-    // TODO: Validate that the user_id exists and user has permission to create products
-    return Promise.resolve({
-        id: 0, // Placeholder ID
+export const createProduct = async (input: CreateProductInput): Promise<Product> => {
+  try {
+    // Validate that the user exists
+    const userExists = await db.select()
+      .from(usersTable)
+      .where(eq(usersTable.id, input.user_id))
+      .execute();
+
+    if (userExists.length === 0) {
+      throw new Error(`User with ID ${input.user_id} does not exist`);
+    }
+
+    // Insert product record
+    const result = await db.insert(productsTable)
+      .values({
         user_id: input.user_id,
         name: input.name,
         description: input.description || null,
-        price: input.price,
-        image_url: input.image_url || null,
-        created_at: new Date(),
-        updated_at: new Date()
-    } as Product);
-}
+        price: input.price.toString(), // Convert number to string for numeric column
+        image_url: input.image_url || null
+      })
+      .returning()
+      .execute();
+
+    // Convert numeric fields back to numbers before returning
+    const product = result[0];
+    return {
+      ...product,
+      price: parseFloat(product.price) // Convert string back to number
+    };
+  } catch (error) {
+    console.error('Product creation failed:', error);
+    throw error;
+  }
+};
